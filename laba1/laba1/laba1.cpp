@@ -6,6 +6,7 @@
 #include <vector>
 #include <algorithm>
 #include <type_traits>
+
 using namespace std;
 
 struct Pipe {
@@ -24,13 +25,11 @@ struct Station {
 	int specification;
 };
 
-
 template <typename T>
 void readValue(T& val) {
 	while (true) {
 		string s;
-		getline(cin, s);		
-
+		getline(cin, s);
 		bool isEmpty = true;
 		for (int i = 0; i < s.size(); i++) {
 			if (!isspace(static_cast<unsigned char>(s[i]))) {
@@ -54,25 +53,18 @@ void readValue(T& val) {
 				char c = s[i];
 				if (isspace(static_cast<unsigned char>(c))) continue;
 				if (isdigit(static_cast<unsigned char>(c))) continue;
-
 				if (c == '.' && is_same<T, double>::value) {
 					dotCount++;
-					if (dotCount > 1) {
-						isValid = false;
-						break;
-					}
+					if (dotCount > 1) { isValid = false; break; }
 					continue;
 				}
-
 				isValid = false;
 				break;
 			}
-
 			if (!isValid) {
 				cout << "Ошибка: введите число без букв. Снова: ";
 				continue;
 			}
-
 			try {
 				if constexpr (is_same<T, int>::value) val = stoi(s);
 				else if constexpr (is_same<T, double>::value) val = stod(s);
@@ -84,6 +76,7 @@ void readValue(T& val) {
 		}
 	}
 }
+
 void logAction(const string& action) {
 	ofstream logFile("log.txt", ios::app);
 	if (logFile.is_open()) {
@@ -95,21 +88,18 @@ void logAction(const string& action) {
 void inputPipe(Pipe& p) {
 	cout << "Введите название трубы: ";
 	readValue(p.name);
-
 	cout << "Введите длину трубы: ";
 	readValue(p.length);
 	while (p.length <= 0) {
 		cout << "Длина должна быть больше нуля. Введите снова: ";
 		readValue(p.length);
 	}
-
 	cout << "Введите диаметр трубы: ";
 	readValue(p.diametr);
 	while (p.diametr <= 0) {
 		cout << "Диаметр должен быть больше нуля. Введите снова: ";
 		readValue(p.diametr);
 	}
-
 	p.status = false;
 	cout << "Данные успешно записаны" << '\n';
 }
@@ -117,43 +107,40 @@ void inputPipe(Pipe& p) {
 void inputStation(Station& st) {
 	cout << "Введите название КС: ";
 	readValue(st.name);
-
 	cout << "Введите количество цехов: ";
 	readValue(st.allcex);
 	while (st.allcex <= 0) {
 		cout << "Цехов должно быть больше нуля. Введите снова: ";
 		readValue(st.allcex);
 	}
-
 	cout << "Введите количество работающих цехов (от 0 до " << st.allcex << "): ";
 	readValue(st.workcex);
 	while (st.workcex < 0 || st.workcex > st.allcex) {
 		cout << "Ошибка! Введите число от 0 до " << st.allcex << ": ";
 		readValue(st.workcex);
 	}
-
 	cout << "Введите класс станции: ";
 	readValue(st.specification);
 	while (st.specification <= 0) {
 		cout << "Класс должен быть больше нуля. Введите снова: ";
 		readValue(st.specification);
 	}
-
 	cout << "Данные успешно записаны" << '\n';
 }
 
 void printAllPipes(const vector<Pipe>& pipes) {
 	if (pipes.empty()) {
-		cout << "Список труб пуст." <<endl;
+		cout << "Список труб пуст." << endl;
 		return;
 	}
-	cout << "\n=== СПИСОК ТРУБ ===" <<endl;
+	cout << "\n=== СПИСОК ТРУБ ===" << endl;
 	for (const auto& p : pipes) {
 		cout << "ID: " << p.id << " | Название: " << p.name
 			<< " | Длина: " << p.length << " | Диаметр: " << p.diametr
 			<< " | Статус: " << (p.status ? "В ремонте" : "В работе") << endl;
 	}
 }
+
 void printAllStations(const vector<Station>& stations) {
 	if (stations.empty()) {
 		cout << "Список КС пуст." << endl;
@@ -166,6 +153,7 @@ void printAllStations(const vector<Station>& stations) {
 			<< " | Класс: " << st.specification << endl;
 	}
 }
+
 void deletePipeById(vector<Pipe>& pipes, int id) {
 	auto it = remove_if(pipes.begin(), pipes.end(), [id](const Pipe& p) {
 		return p.id == id;
@@ -184,7 +172,6 @@ void deleteStationById(vector<Station>& stations, int id) {
 	auto it = remove_if(stations.begin(), stations.end(), [id](const Station& st) {
 		return st.id == id;
 		});
-
 	if (it != stations.end()) {
 		stations.erase(it, stations.end());
 		cout << "КС с ID " << id << " удалена." << endl;
@@ -197,7 +184,7 @@ void deleteStationById(vector<Station>& stations, int id) {
 
 vector<Pipe> searchPipesByName(const vector<Pipe>& pipes, const string& query) {
 	vector<Pipe> result;
-	for (const auto& p : pipes) {	
+	for (const auto& p : pipes) {
 		if (p.name.find(query) != string::npos) {
 			result.push_back(p);
 		}
@@ -238,10 +225,54 @@ vector<Station> searchStationsByIdlePercent(const vector<Station>& stations, dou
 	return result;
 }
 
+void editPipeById(vector<Pipe>& pipes, int id) {
+	for (auto& p : pipes) {
+		if (p.id == id) {
+			cout << "Текущий статус: " << (p.status ? "В ремонте" : "В работе") << endl;
+			cout << "1) Отправить в ремонт\n2) Завершить ремонт\nВыбор: ";
+			int choice; readValue(choice);
+			while (choice != 1 && choice != 2) {
+				cout << "Ошибка! Введите 1 или 2: ";
+				readValue(choice);
+			}
+			p.status = (choice == 1);
+			cout << "Статус обновлен." << endl;
+			logAction("Отредактирована труба ID: " + to_string(id));
+			return;
+		}
+	}
+	cout << "Труба с ID " << id << " не найдена." << endl;
+}
+
+void editStationById(vector<Station>& stations, int id) {
+	for (auto& st : stations) {
+		if (st.id == id) {
+			cout << "Сейчас работает цехов: " << st.workcex << " из " << st.allcex << endl;
+			cout << "1) Запустить цех\n2) Остановить цех\nВыбор: ";
+			int choice; readValue(choice);
+			while (choice != 1 && choice != 2) {
+				cout << "Ошибка! Введите 1 или 2: ";
+				readValue(choice);
+			}
+			if (choice == 1 && st.workcex < st.allcex) st.workcex++;
+			else if (choice == 2 && st.workcex > 0) st.workcex--;
+			cout << "Данные обновлены." << endl;
+			logAction("Отредактирована КС ID: " + to_string(id));
+			return;
+		}
+	}
+	cout << "КС с ID " << id << " не найдена." << endl;
+}
+
 void batchEditPipes(vector<Pipe>& pipes) {
 	cout << "Поиск труб для пакетного редактирования:" << endl;
 	cout << "1) По названию\n2) В ремонте\n3) В работе\nВыбор: ";
-	int type; readValue(type);
+	int type;
+	readValue(type);
+	while (type < 1 || type > 3) {
+		cout << "Ошибка! Введите число от 1 до 3: ";
+		readValue(type);
+	}
 
 	vector<Pipe> found;
 	if (type == 1) {
@@ -262,7 +293,12 @@ void batchEditPipes(vector<Pipe>& pipes) {
 
 	cout << "\nЧто сделать с найденными трубами?" << endl;
 	cout << "1) Отправить все в ремонт\n2) Завершить ремонт у всех\n3) Удалить все найденные\nВыбор: ";
-	int action; readValue(action);
+	int action;
+	readValue(action);
+	while (action < 1 || action > 3) {
+		cout << "Ошибка! Введите число от 1 до 3: ";
+		readValue(action);
+	}
 
 	if (action == 1 || action == 2) {
 		bool newStatus = (action == 1);
@@ -278,36 +314,6 @@ void batchEditPipes(vector<Pipe>& pipes) {
 		for (const auto& f : found) deletePipeById(pipes, f.id);
 		cout << "Найденные трубы удалены." << endl;
 	}
-}
-void editPipeById(vector<Pipe>& pipes, int id) {
-	for (auto& p : pipes) {
-		if (p.id == id) {
-			cout << "Текущий статус: " << (p.status ? "В ремонте" : "В работе") << endl;
-			cout << "1) Отправить в ремонт\n2) Завершить ремонт\nВыбор: ";
-			int choice; readValue(choice);
-			p.status = (choice == 1);
-			cout << "Статус обновлен." << endl;
-			logAction("Отредактирована труба ID: " + to_string(id));
-			return;
-		}
-	}
-	cout << "Труба с ID " << id << " не найдена." << endl;
-}
-
-void editStationById(vector<Station>& stations, int id) {
-	for (auto& st : stations) {
-		if (st.id == id) {
-			cout << "Сейчас работает цехов: " << st.workcex << " из " << st.allcex << endl;
-			cout << "1) Запустить цех\n2) Остановить цех\nВыбор: ";
-			int choice; readValue(choice);
-			if (choice == 1 && st.workcex < st.allcex) st.workcex++;
-			else if (choice == 2 && st.workcex > 0) st.workcex--;
-			cout << "Данные обновлены." << endl;
-			logAction("Отредактирована КС ID: " + to_string(id));
-			return;
-		}
-	}
-	cout << "КС с ID " << id << " не найдена." << endl;
 }
 
 void saveToFile(const vector<Pipe>& pipes, const vector<Station>& stations) {
@@ -363,6 +369,7 @@ void loadFromFile(vector<Pipe>& pipes, vector<Station>& stations, int& nextPipeI
 	cout << "Загружено из " << filename << endl;
 	logAction("Загрузка из файла: " + filename);
 }
+
 int main()
 {
 	SetConsoleOutputCP(CP_UTF8);
@@ -394,6 +401,11 @@ int main()
 
 		int vvod;
 		readValue(vvod);
+
+		if (vvod < 0 || vvod > 12) {
+			cout << "Неверный пункт меню!" << endl;
+			continue;
+		}
 
 		cout << "---------------------------------------------------------------------------------" << '\n';
 
@@ -437,6 +449,10 @@ int main()
 			cout << "Поиск труб:" << endl;
 			cout << "1) По названию\n2) В ремонте\n3) В работе\nВыбор: ";
 			int type; readValue(type);
+			while (type < 1 || type > 3) {
+				cout << "Ошибка! Введите число от 1 до 3: ";
+				readValue(type);
+			}
 			vector<Pipe> found;
 			if (type == 1) {
 				cout << "Введите часть названия: "; string query; readValue(query);
@@ -457,6 +473,10 @@ int main()
 			cout << "Поиск КС:" << endl;
 			cout << "1) По названию\n2) По проценту простоя\nВыбор: ";
 			int type; readValue(type);
+			while (type < 1 || type > 2) {
+				cout << "Ошибка! Введите число от 1 до 2: ";
+				readValue(type);
+			}
 			vector<Station> found;
 			if (type == 1) {
 				cout << "Введите часть названия: "; string query; readValue(query);
@@ -495,8 +515,6 @@ int main()
 			cout << "Выход из программы. До свидания!" << endl;
 			logAction("--- Программа завершена ---");
 			return 0;
-		default:
-			cout << "Неверный пункт меню!" << endl;
 		}
 	}
 }
