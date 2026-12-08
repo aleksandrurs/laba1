@@ -3,28 +3,27 @@
 #include <windows.h>
 #include <ctype.h>
 #include <fstream> 
+#include <vector>
+#include <algorithm>
 #include <type_traits>
 using namespace std;
 
-struct pipeproperties {
+struct Pipe {
+	int id;
 	string name;
 	double length;
 	double diametr;
 	bool status;
-	bool empty() const {
-		return name.empty() || length == 0.0 || diametr == 0.0;
-	}
 };
 
-struct stationproperties {
+struct Station {
+	int id;
 	string name;
 	int allcex;
 	int workcex;
 	int specification;
-	bool empty() const {
-		return name.empty() || allcex == 0;
-	}
 };
+
 
 template <typename T>
 void readValue(T& val) {
@@ -85,8 +84,15 @@ void readValue(T& val) {
 		}
 	}
 }
+void logAction(const string& action) {
+	ofstream logFile("log.txt", ios::app);
+	if (logFile.is_open()) {
+		logFile << action << endl;
+		logFile.close();
+	}
+}
 
-void inputPipe(pipeproperties& p) {
+void inputPipe(Pipe& p) {
 	cout << "Введите название трубы: ";
 	readValue(p.name);
 
@@ -108,7 +114,7 @@ void inputPipe(pipeproperties& p) {
 	cout << "Данные успешно записаны" << '\n';
 }
 
-void inputStation(stationproperties& st) {
+void inputStation(Station& st) {
 	cout << "Введите название КС: ";
 	readValue(st.name);
 
@@ -136,220 +142,361 @@ void inputStation(stationproperties& st) {
 	cout << "Данные успешно записаны" << '\n';
 }
 
-void printPipe(const pipeproperties& p) {
-	if (!p.empty()) {
-		cout << '\n' << "У вас есть труба." << endl;
-		cout << "1) Название: " << p.name << endl;
-		cout << "2) Длина: " << p.length << endl;
-		cout << "3) Диаметр: " << p.diametr << endl;
-		cout << "4) Статус: " << (p.status ? "В ремонте" : "В работе") << endl << '\n';
-	}
-	else {
-		cout << '\n' << "Вы не создали трубу" << endl << '\n';
-	}
-}
-
-void printStation(const stationproperties& st) {
-	if (!st.empty()) {
-		cout << '\n' << "Свойства КС:" << endl;
-		cout << "1) Название: " << st.name << endl;
-		cout << "2) Количество всех цехов: " << st.allcex << endl;
-		cout << "3) Количество рабочих цехов: " << st.workcex << endl;
-		cout << "4) Класс станции " << st.specification << endl;
-	}
-	else {
-		cout << '\n' << "Вы не создали КС" << endl << '\n';
-	}
-}
-
-void editPipe(pipeproperties& p) {
-	if (p.empty()) {
-		cout << "Сначала создайте трубу!" << endl;
+void printAllPipes(const vector<Pipe>& pipes) {
+	if (pipes.empty()) {
+		cout << "Список труб пуст." <<endl;
 		return;
 	}
-	cout << "Текущий статус: " << (p.status ? "В ремонте" : "Работает") << endl;
-	cout << "1) Отправить в ремонт" << endl;
-	cout << "2) Завершить ремонт" << endl;
-	cout << "Ваш выбор: ";
-
-	int choice;
-	readValue(choice);
-	while (choice != 1 && choice != 2) {
-		cout << "Ошибка. Введите 1 или 2: ";
-		readValue(choice);
-	}
-
-	if (choice == 1) {
-		p.status = true;
-		cout << "Труба отправлена в ремонт." << endl;
-	}
-	else {
-		p.status = false;
-		cout << "Ремонт завершен, труба работает." << endl;
+	cout << "\n=== СПИСОК ТРУБ ===" <<endl;
+	for (const auto& p : pipes) {
+		cout << "ID: " << p.id << " | Название: " << p.name
+			<< " | Длина: " << p.length << " | Диаметр: " << p.diametr
+			<< " | Статус: " << (p.status ? "В ремонте" : "В работе") << endl;
 	}
 }
-
-void editStation(stationproperties& st) {
-	if (st.empty()) {
-		cout << "Сначала создайте КС!" << endl;
+void printAllStations(const vector<Station>& stations) {
+	if (stations.empty()) {
+		cout << "Список КС пуст." << endl;
 		return;
 	}
-	cout << "Сейчас работает цехов: " << st.workcex << " из " << st.allcex << endl;
-	cout << "1) Запустить один цех" << endl;
-	cout << "2) Остановить один цех" << endl;
-	cout << "Ваш выбор: ";
-
-	int choice;
-	readValue(choice);
-	while (choice != 1 && choice != 2) {
-		cout << "Ошибка. Введите 1 или 2: ";
-		readValue(choice);
+	cout << "\n=== Список КС ===" << endl;
+	for (const auto& st : stations) {
+		cout << "ID: " << st.id << " | Название: " << st.name
+			<< " | Всего цехов: " << st.allcex << " | Работает: " << st.workcex
+			<< " | Класс: " << st.specification << endl;
 	}
-
-	if (choice == 1) {
-		if (st.workcex < st.allcex) {
-			st.workcex++;
-			cout << "Цех запущен. Теперь работает: " << st.workcex << endl;
-		}
-		else {
-			cout << "Нельзя запустить! Все цеха уже работают." << endl;
-		}
+}
+void deletePipeById(vector<Pipe>& pipes, int id) {
+	auto it = remove_if(pipes.begin(), pipes.end(), [id](const Pipe& p) {
+		return p.id == id;
+		});
+	if (it != pipes.end()) {
+		pipes.erase(it, pipes.end());
+		cout << "Труба с ID " << id << " удалена." << endl;
+		logAction("Удалена труба ID: " + to_string(id));
 	}
 	else {
-		if (st.workcex > 0) {
-			st.workcex--;
-			cout << "Цех остановлен. Теперь работает: " << st.workcex << endl;
-		}
-		else {
-			cout << "Нельзя остановить! Все цеха уже стоят." << endl;
-		}
+		cout << "Труба с ID " << id << " не найдена." << endl;
 	}
 }
 
-void savePipe(ofstream& out, const pipeproperties& p) {
-	out << p.name << "\n";
-	out << p.length << "\n";
-	out << p.diametr << "\n";
-	out << p.status << "\n";
+void deleteStationById(vector<Station>& stations, int id) {
+	auto it = remove_if(stations.begin(), stations.end(), [id](const Station& st) {
+		return st.id == id;
+		});
+
+	if (it != stations.end()) {
+		stations.erase(it, stations.end());
+		cout << "КС с ID " << id << " удалена." << endl;
+		logAction("Удалена КС ID: " + to_string(id));
+	}
+	else {
+		cout << "КС с ID " << id << " не найдена." << endl;
+	}
 }
 
-void saveStation(ofstream& out, const stationproperties& st) {
-	out << st.name << "\n";
-	out << st.allcex << "\n";
-	out << st.workcex << "\n";
-	out << st.specification << "\n";
+vector<Pipe> searchPipesByName(const vector<Pipe>& pipes, const string& query) {
+	vector<Pipe> result;
+	for (const auto& p : pipes) {	
+		if (p.name.find(query) != string::npos) {
+			result.push_back(p);
+		}
+	}
+	return result;
 }
 
-void saveToFile(const pipeproperties& p, const stationproperties& st) {
-	ofstream out("data.txt");
-	if (!out.is_open()) {
-		cout << "Ошибка: не удалось открыть файл для записи!" << endl;
+vector<Pipe> searchPipesByStatus(const vector<Pipe>& pipes, bool inRepair) {
+	vector<Pipe> result;
+	for (const auto& p : pipes) {
+		if (p.status == inRepair) {
+			result.push_back(p);
+		}
+	}
+	return result;
+}
+
+vector<Station> searchStationsByName(const vector<Station>& stations, const string& query) {
+	vector<Station> result;
+	for (const auto& st : stations) {
+		if (st.name.find(query) != string::npos) {
+			result.push_back(st);
+		}
+	}
+	return result;
+}
+
+vector<Station> searchStationsByIdlePercent(const vector<Station>& stations, double minIdlePercent) {
+	vector<Station> result;
+	for (const auto& st : stations) {
+		if (st.allcex > 0) {
+			double idle = (static_cast<double>(st.allcex - st.workcex) / st.allcex) * 100.0;
+			if (idle >= minIdlePercent) {
+				result.push_back(st);
+			}
+		}
+	}
+	return result;
+}
+
+void batchEditPipes(vector<Pipe>& pipes) {
+	cout << "Поиск труб для пакетного редактирования:" << endl;
+	cout << "1) По названию\n2) В ремонте\n3) В работе\nВыбор: ";
+	int type; readValue(type);
+
+	vector<Pipe> found;
+	if (type == 1) {
+		cout << "Введите часть названия: ";
+		string query; readValue(query);
+		found = searchPipesByName(pipes, query);
+	}
+	else if (type == 2) found = searchPipesByStatus(pipes, true);
+	else if (type == 3) found = searchPipesByStatus(pipes, false);
+
+	if (found.empty()) {
+		cout << "Ничего не найдено." << endl;
 		return;
 	}
-	savePipe(out, p);
-	saveStation(out, st);
+
+	cout << "Найдено труб: " << found.size() << endl;
+	for (const auto& p : found) cout << "ID: " << p.id << " (" << p.name << ")" << endl;
+
+	cout << "\nЧто сделать с найденными трубами?" << endl;
+	cout << "1) Отправить все в ремонт\n2) Завершить ремонт у всех\n3) Удалить все найденные\nВыбор: ";
+	int action; readValue(action);
+
+	if (action == 1 || action == 2) {
+		bool newStatus = (action == 1);
+		for (auto& p : pipes) {
+			for (const auto& f : found) {
+				if (p.id == f.id) { p.status = newStatus; break; }
+			}
+		}
+		cout << "Статус найденных труб обновлен." << endl;
+		logAction("Пакетное изменение статуса труб.");
+	}
+	else if (action == 3) {
+		for (const auto& f : found) deletePipeById(pipes, f.id);
+		cout << "Найденные трубы удалены." << endl;
+	}
+}
+void editPipeById(vector<Pipe>& pipes, int id) {
+	for (auto& p : pipes) {
+		if (p.id == id) {
+			cout << "Текущий статус: " << (p.status ? "В ремонте" : "В работе") << endl;
+			cout << "1) Отправить в ремонт\n2) Завершить ремонт\nВыбор: ";
+			int choice; readValue(choice);
+			p.status = (choice == 1);
+			cout << "Статус обновлен." << endl;
+			logAction("Отредактирована труба ID: " + to_string(id));
+			return;
+		}
+	}
+	cout << "Труба с ID " << id << " не найдена." << endl;
+}
+
+void editStationById(vector<Station>& stations, int id) {
+	for (auto& st : stations) {
+		if (st.id == id) {
+			cout << "Сейчас работает цехов: " << st.workcex << " из " << st.allcex << endl;
+			cout << "1) Запустить цех\n2) Остановить цех\nВыбор: ";
+			int choice; readValue(choice);
+			if (choice == 1 && st.workcex < st.allcex) st.workcex++;
+			else if (choice == 2 && st.workcex > 0) st.workcex--;
+			cout << "Данные обновлены." << endl;
+			logAction("Отредактирована КС ID: " + to_string(id));
+			return;
+		}
+	}
+	cout << "КС с ID " << id << " не найдена." << endl;
+}
+
+void saveToFile(const vector<Pipe>& pipes, const vector<Station>& stations) {
+	string filename;
+	cout << "Имя файла для сохранения: "; readValue(filename);
+
+	ofstream out(filename);
+	if (!out.is_open()) { cout << "Ошибка!" << endl; return; }
+
+	out << pipes.size() << "\n";
+	for (const auto& p : pipes)
+		out << p.id << "\n" << p.name << "\n" << p.length << "\n" << p.diametr << "\n" << p.status << "\n";
+
+	out << stations.size() << "\n";
+	for (const auto& st : stations)
+		out << st.id << "\n" << st.name << "\n" << st.allcex << "\n" << st.workcex << "\n" << st.specification << "\n";
+
 	out.close();
-	cout << "Данные успешно сохранены в файл!" << endl;
+	cout << "Сохранено в " << filename << endl;
+	logAction("Сохранение в файл: " + filename);
 }
 
-void loadPipe(ifstream& in, pipeproperties& p) {
-	getline(in, p.name);
-	in >> p.length >> p.diametr >> p.status;
-	in.ignore(1000000, '\n');
-}
+void loadFromFile(vector<Pipe>& pipes, vector<Station>& stations, int& nextPipeId, int& nextStationId) {
+	string filename;
+	cout << "Имя файла для загрузки: "; readValue(filename);
 
-void loadStation(ifstream& in, stationproperties& st) {
-	getline(in, st.name);
-	in >> st.allcex >> st.workcex >> st.specification;
-}
+	ifstream in(filename);
+	if (!in.is_open()) { cout << "Ошибка: файл не найден!" << endl; return; }
 
-void loadFromFile(pipeproperties& p, stationproperties& st) {
-	ifstream in("data.txt");
-	if (!in.is_open()) {
-		cout << "Ошибка: файл data.txt не найден! Сначала сохраните данные." << endl;
-		return;
+	pipes.clear(); stations.clear();
+	int count;
+
+	in >> count; in.ignore(10000, '\n');
+	for (int i = 0; i < count; i++) {
+		Pipe p;
+		in >> p.id; in.ignore(10000, '\n');
+		getline(in, p.name);
+		in >> p.length >> p.diametr >> p.status; in.ignore(10000, '\n');
+		pipes.push_back(p);
+		if (p.id >= nextPipeId) nextPipeId = p.id + 1;
 	}
 
-	pipeproperties tempP;
-	stationproperties tempSt;
-
-	loadPipe(in, tempP);
-	loadStation(in, tempSt);
+	in >> count; in.ignore(10000, '\n');
+	for (int i = 0; i < count; i++) {
+		Station st;
+		in >> st.id; in.ignore(10000, '\n');
+		getline(in, st.name);
+		in >> st.allcex >> st.workcex >> st.specification; in.ignore(10000, '\n');
+		stations.push_back(st);
+		if (st.id >= nextStationId) nextStationId = st.id + 1;
+	}
 	in.close();
-
-	if (!tempP.empty()) {
-		p = tempP;
-		cout << "Данные о трубе загружены." << endl;
-	}
-	else {
-		cout << "В файле нет данных о трубе." << endl;
-	}
-
-	if (!tempSt.empty()) {
-		st = tempSt;
-		cout << "Данные о КС загружены." << endl;
-	}
-	else {
-		cout << "В файле нет данных о КС." << endl;
-	}
+	cout << "Загружено из " << filename << endl;
+	logAction("Загрузка из файла: " + filename);
 }
-
 int main()
 {
 	SetConsoleOutputCP(CP_UTF8);
 	SetConsoleCP(CP_UTF8);
 
-	pipeproperties p;
-	stationproperties st;
+	vector<Pipe> pipes;
+	vector<Station> stations;
+	int nextPipeId = 1;
+	int nextStationId = 1;
+
+	logAction("--- Программа запущена ---");
 
 	while (true) {
-		cout << "---------------------------------------------------------------------------------";
+		cout << "\n---------------------------------------------------------------------------------";
 		cout << '\n' << "1) Добавить трубу" << endl;
 		cout << "2) Добавить КС" << endl;
 		cout << "3) Просмотр всех объектов" << endl;
-		cout << "4) Редактировать трубу" << endl;
-		cout << "5) Редактировать КС" << endl;
-		cout << "6) Сохранить в файл" << endl;
-		cout << "7) Загрузить из файла" << endl;
+		cout << "4) Редактировать трубу по ID" << endl;
+		cout << "5) Редактировать КС по ID" << endl;
+		cout << "6) Пакетное редактирование труб" << endl;
+		cout << "7) Поиск труб" << endl;
+		cout << "8) Поиск КС" << endl;
+		cout << "9) Удалить трубу по ID" << endl;
+		cout << "10) Удалить КС по ID" << endl;
+		cout << "11) Сохранить в файл" << endl;
+		cout << "12) Загрузить из файла" << endl;
 		cout << "0) Выход" << endl;
-		cout << "Введите число от 0 до 7: ";
+		cout << "Введите число: ";
 
 		int vvod;
 		readValue(vvod);
 
-		if (vvod < 0 || vvod > 7) {
-			cout << "Неверный пункт меню! Введите число от 0 до 7." << endl;
-			continue;
-		}
-
 		cout << "---------------------------------------------------------------------------------" << '\n';
+
 		switch (vvod) {
-		case 1:
-			inputPipe(p);
+		case 1: {
+			Pipe newPipe;
+			newPipe.id = nextPipeId++;
+			inputPipe(newPipe);
+			pipes.push_back(newPipe);
+			cout << "Труба успешно добавлена (ID: " << newPipe.id << ")" << endl;
+			logAction("Добавлена труба ID: " + to_string(newPipe.id));
 			break;
-		case 2:
-			inputStation(st);
+		}
+		case 2: {
+			Station newStation;
+			newStation.id = nextStationId++;
+			inputStation(newStation);
+			stations.push_back(newStation);
+			cout << "КС успешно добавлена (ID: " << newStation.id << ")" << endl;
+			logAction("Добавлена КС ID: " + to_string(newStation.id));
 			break;
+		}
 		case 3:
-			cout << "Ваша труба и КС:" << endl;
-			printPipe(p);
-			printStation(st);
+			printAllPipes(pipes);
+			printAllStations(stations);
 			break;
-		case 4:
-			editPipe(p);
+		case 4: {
+			cout << "Введите ID трубы: "; int id; readValue(id);
+			editPipeById(pipes, id);
 			break;
-		case 5:
-			editStation(st);
+		}
+		case 5: {
+			cout << "Введите ID КС: "; int id; readValue(id);
+			editStationById(stations, id);
 			break;
+		}
 		case 6:
-			saveToFile(p, st);
+			batchEditPipes(pipes);
 			break;
-		case 7:
-			loadFromFile(p, st);
+		case 7: {
+			cout << "Поиск труб:" << endl;
+			cout << "1) По названию\n2) В ремонте\n3) В работе\nВыбор: ";
+			int type; readValue(type);
+			vector<Pipe> found;
+			if (type == 1) {
+				cout << "Введите часть названия: "; string query; readValue(query);
+				found = searchPipesByName(pipes, query);
+			}
+			else if (type == 2) found = searchPipesByStatus(pipes, true);
+			else if (type == 3) found = searchPipesByStatus(pipes, false);
+
+			if (found.empty()) cout << "Ничего не найдено." << endl;
+			else {
+				cout << "Найдено труб: " << found.size() << endl;
+				printAllPipes(found);
+				logAction("Выполнен поиск труб.");
+			}
+			break;
+		}
+		case 8: {
+			cout << "Поиск КС:" << endl;
+			cout << "1) По названию\n2) По проценту простоя\nВыбор: ";
+			int type; readValue(type);
+			vector<Station> found;
+			if (type == 1) {
+				cout << "Введите часть названия: "; string query; readValue(query);
+				found = searchStationsByName(stations, query);
+			}
+			else if (type == 2) {
+				cout << "Введите минимальный процент простоя: "; double percent; readValue(percent);
+				found = searchStationsByIdlePercent(stations, percent);
+			}
+
+			if (found.empty()) cout << "Ничего не найдено." << endl;
+			else {
+				cout << "Найдено КС: " << found.size() << endl;
+				printAllStations(found);
+				logAction("Выполнен поиск КС.");
+			}
+			break;
+		}
+		case 9: {
+			cout << "Введите ID трубы для удаления: "; int delId; readValue(delId);
+			deletePipeById(pipes, delId);
+			break;
+		}
+		case 10: {
+			cout << "Введите ID КС для удаления: "; int delId; readValue(delId);
+			deleteStationById(stations, delId);
+			break;
+		}
+		case 11:
+			saveToFile(pipes, stations);
+			break;
+		case 12:
+			loadFromFile(pipes, stations, nextPipeId, nextStationId);
 			break;
 		case 0:
 			cout << "Выход из программы. До свидания!" << endl;
+			logAction("--- Программа завершена ---");
 			return 0;
+		default:
+			cout << "Неверный пункт меню!" << endl;
 		}
 	}
 }
